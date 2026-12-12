@@ -168,6 +168,29 @@
     .result-preview-wrap img { width: 100%; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.3); display: block; margin: 0 auto 10px; }
     .share-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
     .footer { margin-top: 24px; text-align: center; font-size: 11px; color: var(--muted); line-height: 1.6; }
+
+    .paipai-cutin {
+      position: fixed; inset: 0; z-index: 999; pointer-events: none;
+      display: none; align-items: center; justify-content: center;
+      background: radial-gradient(circle, rgba(244, 114, 182, 0.28), rgba(7, 11, 20, 0.72));
+      animation: paipaiFade 1.15s ease forwards;
+    }
+    .paipai-cutin.show { display: flex; }
+    .paipai-cutin-box {
+      padding: 18px 34px; border-radius: 999px;
+      background: linear-gradient(135deg, #ec4899, #8b5cf6, #38bdf8);
+      border: 2px solid rgba(255, 255, 255, 0.75);
+      box-shadow: 0 12px 40px rgba(236, 72, 153, 0.45);
+      color: #ffffff; font-size: 26px; font-weight: 900; letter-spacing: 0.06em;
+      text-align: center;
+    }
+    @keyframes paipaiFade {
+      0% { opacity: 0; transform: scale(0.84); }
+      18% { opacity: 1; transform: scale(1.04); }
+      75% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.05); }
+    }
+
   </style>
 </head>
 <body>
@@ -262,6 +285,11 @@
       MAVESNAP PIONEER π（マベスナパイパイ）非公式ファンサイト<br />
       進行度はブラウザに自動保存されます・#マベスナパイパイ
     </footer>
+  </div>
+
+
+  <div class="paipai-cutin" id="paipaiCutin" aria-hidden="true">
+    <div class="paipai-cutin-box" id="paipaiCutinText">ぱいぱい♡</div>
   </div>
 
   <script>
@@ -609,7 +637,60 @@
       banner.textContent = "";
     }
 
+
+    let cutinTimer = null;
+    function triggerPaipaiCutinAndVoice(labelText = "ぱいぱい♡", pitchBase = 660) {
+      const el = document.getElementById("paipaiCutin");
+      const txt = document.getElementById("paipaiCutinText");
+      if (el && txt) {
+        txt.textContent = labelText;
+        el.classList.remove("show");
+        void el.offsetWidth;
+        el.classList.add("show");
+        if (cutinTimer) clearTimeout(cutinTimer);
+        cutinTimer = setTimeout(() => {
+          el.classList.remove("show");
+        }, 1150);
+      }
+
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const notes = [pitchBase, pitchBase * 1.25, pitchBase * 1.5];
+        notes.forEach((f, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          const startAt = audioCtx.currentTime + i * 0.075;
+          osc.frequency.setValueAtTime(f, startAt);
+          gain.gain.setValueAtTime(0.09, startAt);
+          gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.14);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(startAt);
+          osc.stop(startAt + 0.15);
+        });
+      } catch (_) {}
+
+      try {
+        if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance("ぱいぱい");
+          utter.lang = "ja-JP";
+          utter.pitch = 1.35;
+          utter.rate = 1.15;
+          utter.volume = 0.85;
+          window.speechSynthesis.speak(utter);
+        }
+      } catch (_) {}
+    }
+
     function judgePuzzle() {
+      triggerPaipaiCutinAndVoice("ぱいぱい♡", 660);
       const p = getCurrentPuzzle();
       let winCount = 0;
       let allySum = 0;
@@ -773,7 +854,7 @@ ${SITE_URL}`;
     }
 
     async function drawNiceArishem() {
-      playTone(620, 0.12, "triangle");
+      triggerPaipaiCutinAndVoice("ナイスぱいぱい♡", 740);
       const shuffled = [...ARISHEM_POOL].sort(() => Math.random() - 0.5);
       const picked = shuffled.slice(0, 12);
 
