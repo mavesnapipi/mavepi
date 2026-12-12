@@ -190,7 +190,6 @@
       75% { opacity: 1; transform: scale(1); }
       100% { opacity: 0; transform: scale(1.05); }
     }
-
   </style>
 </head>
 <body>
@@ -287,7 +286,6 @@
     </footer>
   </div>
 
-
   <div class="paipai-cutin" id="paipaiCutin" aria-hidden="true">
     <div class="paipai-cutin-box" id="paipaiCutinText">ぱいぱい♡</div>
   </div>
@@ -300,7 +298,7 @@
     let soundEnabled = true;
     let audioCtx = null;
 
-    function playTone(freq, duration = 0.12, type = "sine") {
+    function playTone(freq, duration, type) {
       if (!soundEnabled) return;
       try {
         if (!audioCtx) {
@@ -310,14 +308,14 @@
         if (audioCtx.state === "suspended") audioCtx.resume();
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = type;
+        osc.type = type || "sine";
         osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
         gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (duration || 0.12));
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start();
-        osc.stop(audioCtx.currentTime + duration);
+        osc.stop(audioCtx.currentTime + (duration || 0.12));
       } catch (_) {}
     }
 
@@ -326,7 +324,7 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return new Set();
         const arr = JSON.parse(raw);
-        return new Set(Array.isArray(arr) ? arr.map(Number).filter(n => n >= 1 && n <= 100) : []);
+        return new Set(Array.isArray(arr) ? arr.map(Number).filter(function(n) { return n >= 1 && n <= 100; }) : []);
       } catch (_) {
         return new Set();
       }
@@ -334,7 +332,7 @@
 
     function saveClearedSet(setObj) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(setObj).sort((a, b) => a - b)));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(setObj).sort(function(a, b) { return a - b; })));
       } catch (_) {}
     }
 
@@ -358,7 +356,7 @@
     let expandedLocIds = new Set();
 
     function getCurrentPuzzle() {
-      return PUZZLES.find(p => p.num === currentStageNum) || PUZZLES[0];
+      return PUZZLES.find(function(p) { return p.num === currentStageNum; }) || PUZZLES[0];
     }
 
     function evaluateCurrentBoard(puzzle) {
@@ -366,148 +364,152 @@
       const hand = puzzle.hand || [];
       const remainingHandCount = Math.max(0, hand.length - placedMap.size);
 
-      const locStates = locs.map(loc => {
-        const oppSlots = (loc.oppSlots || []).map(s => ({ ...s }));
+      const locStates = locs.map(function(loc) {
+        const oppSlots = (loc.oppSlots || []).map(function(s) { return Object.assign({}, s); });
         const placedHere = [];
-        (loc.allySlots || []).forEach((s, idx) => {
-          const key = `${loc.id}_${idx}`;
+        (loc.allySlots || []).forEach(function(s, idx) {
+          const key = String(loc.id) + "_" + String(idx);
           if (!s.name && placedMap.has(key)) {
             placedHere.push(placedMap.get(key));
           }
         });
-        const initAllyPow = (loc.allySlots || []).reduce((acc, s) => acc + (s.name ? Number(s.power || 0) : 0), 0);
-        const initAllyCnt = (loc.allySlots || []).filter(s => Boolean(s.name)).length;
-        const placedBasePow = placedHere.reduce((acc, c) => acc + Number(c.power || 0), 0);
+        const initAllyPow = (loc.allySlots || []).reduce(function(acc, s) { return acc + (s.name ? Number(s.power || 0) : 0); }, 0);
+        const initAllyCnt = (loc.allySlots || []).filter(function(s) { return Boolean(s.name); }).length;
+        const placedBasePow = placedHere.reduce(function(acc, c) { return acc + Number(c.power || 0); }, 0);
 
         return {
-          loc,
-          oppSlots,
-          placedHere,
-          initAllyPow,
-          initAllyCnt,
-          placedBasePow,
+          loc: loc,
+          oppSlots: oppSlots,
+          placedHere: placedHere,
+          initAllyPow: initAllyPow,
+          initAllyCnt: initAllyCnt,
+          placedBasePow: placedBasePow,
           bonusAlly: 0,
           bonusOpp: 0,
           notes: []
         };
       });
 
-      // 1. 登場時（On Reveal）効果（ノウェアの観測所では発動しない）
-      locStates.forEach((st, lIdx) => {
+      locStates.forEach(function(st, lIdx) {
         const loc = st.loc;
         if (loc.name === "ノウェアの観測所") {
           if (st.placedHere.length > 0) st.notes.push("ノウェアの観測所：登場時効果無効");
           return;
         }
-        const oppHasCardHere = st.oppSlots.some(s => Boolean(s.name));
+        const oppHasCardHere = st.oppSlots.some(function(s) { return Boolean(s.name); });
 
-        st.placedHere.forEach(card => {
+        st.placedHere.forEach(function(card) {
           const kind = card.kind || "flat";
           const cname = card.name;
 
           if (kind === "white_tiger") {
-            locStates.forEach((other, oIdx) => {
+            locStates.forEach(function(other, oIdx) {
               if (oIdx !== lIdx && !other.loc.noPlay) {
                 other.bonusAlly += 7;
-                other.notes.push(`${cname}召喚(+7)`);
+                other.notes.push(cname + "召喚(+7)");
               }
             });
           } else if (kind === "dr_doom") {
-            locStates.forEach((other, oIdx) => {
+            locStates.forEach(function(other, oIdx) {
               if (oIdx !== lIdx && !other.loc.noPlay) {
                 other.bonusAlly += 5;
-                other.notes.push(`${cname}ボット(+5)`);
+                other.notes.push(cname + "ボット(+5)");
               }
             });
           } else if (kind === "ironheart") {
             let left = 3;
-            locStates.forEach(other => {
-              const openCnt = (other.loc.allySlots || []).filter(s => !s.name).length;
+            locStates.forEach(function(other) {
+              const openCnt = (other.loc.allySlots || []).filter(function(s) { return !s.name; }).length;
               const give = Math.min(left, Math.max(1, openCnt));
               if (give > 0) {
                 other.bonusAlly += give * 2;
                 left -= give;
-                other.notes.push(`${cname}(+${give * 2})`);
+                other.notes.push(cname + "(+" + String(give * 2) + ")");
               }
             });
           } else if (kind === "wolfsbane") {
             const othersCnt = st.initAllyCnt + (st.placedHere.length - 1);
             if (othersCnt > 0) {
               st.bonusAlly += othersCnt * 2;
-              st.notes.push(`${cname}(+${othersCnt * 2})`);
+              st.notes.push(cname + "(+" + String(othersCnt * 2) + ")");
             }
           } else if (kind === "shang_chi") {
-            st.oppSlots.forEach(s => {
+            st.oppSlots.forEach(function(s) {
               if (s.name && Number(s.power || 0) >= 10) {
-                st.notes.push(`${cname}で${s.name}破壊`);
+                st.notes.push(cname + "で" + s.name + "破壊");
                 s.name = null;
                 s.power = 0;
               }
             });
           } else if (kind === "drax" && oppHasCardHere) {
             st.bonusAlly += 4;
-            st.notes.push(`${cname}(+4)`);
+            st.notes.push(cname + "(+4)");
           } else if (kind === "gamora" && oppHasCardHere) {
             st.bonusAlly += 5;
-            st.notes.push(`${cname}(+5)`);
+            st.notes.push(cname + "(+5)");
           } else if (kind === "groot" && oppHasCardHere) {
             st.bonusAlly += 3;
-            st.notes.push(`${cname}(+3)`);
+            st.notes.push(cname + "(+3)");
           } else if (kind === "rocket" && oppHasCardHere) {
             st.bonusAlly += 2;
-            st.notes.push(`${cname}(+2)`);
+            st.notes.push(cname + "(+2)");
           } else if (kind === "star_lord" && oppHasCardHere) {
             st.bonusAlly += 3;
-            st.notes.push(`${cname}(+3)`);
+            st.notes.push(cname + "(+3)");
           } else if (kind === "surfer") {
             let c3 = 0;
-            locStates.forEach(other => {
-              other.placedHere.forEach(oc => {
+            locStates.forEach(function(other) {
+              other.placedHere.forEach(function(oc) {
                 if (oc !== card && Number(oc.cost || 0) === 3) c3 += 1;
               });
             });
             if (c3 > 0) {
               st.bonusAlly += c3 * 2;
-              st.notes.push(`${cname}(+${c3 * 2})`);
+              st.notes.push(cname + "(+" + String(c3 * 2) + ")");
             }
           } else if (kind === "black_panther") {
             const pVal = Number(card.power || 0);
             st.bonusAlly += pVal;
-            st.notes.push(`${cname}2倍(+${pVal})`);
+            st.notes.push(cname + "2倍(+" + String(pVal) + ")");
           } else if (kind === "thor" || kind === "thanos") {
             st.bonusAlly += 4;
-            st.notes.push(`${cname}(+4)`);
+            st.notes.push(cname + "(+4)");
           } else if (kind === "galactus") {
             st.bonusAlly += 5;
-            st.notes.push(`${cname}(+5)`);
+            st.notes.push(cname + "(+5)");
           } else if (kind === "alioth") {
             st.bonusOpp = Math.max(0, st.bonusOpp - 2);
-            st.notes.push(`${cname}封鎖`);
+            st.notes.push(cname + "封鎖");
           } else if (kind === "mantis") {
             if (oppHasCardHere) {
               st.bonusAlly += 2;
-              st.notes.push(`${cname}(+2)`);
+              st.notes.push(cname + "(+2)");
             }
-          } else if (["coulson", "loki", "sentinel", "luna_snow", "quicksilver", "domino", "storm", "scarlet_witch", "nightcrawler", "cyclops", "wolverine", "cable", "yondu", "wave"].includes(kind)) {
+          } else if (["coulson", "loki", "sentinel", "luna_snow", "quicksilver", "domino", "storm", "scarlet_witch", "nightcrawler", "cyclops", "wolverine", "cable", "yondu", "wave"].indexOf(kind) !== -1) {
             st.bonusAlly += 2;
-            st.notes.push(`${cname}(+2)`);
+            st.notes.push(cname + "(+2)");
           }
         });
       });
 
-      // 2. 継続（Ongoing）効果
-      const totalOppCardsAll = locStates.reduce((acc, st) => acc + st.oppSlots.filter(s => Boolean(s.name)).length, 0);
-      const totalPlacedAll = locStates.reduce((acc, st) => acc + st.placedHere.length, 0);
+      const totalOppCardsAll = locStates.reduce(function(acc, st) {
+        return acc + st.oppSlots.filter(function(s) { return Boolean(s.name); }).length;
+      }, 0);
+      const totalPlacedAll = locStates.reduce(function(acc, st) {
+        return acc + st.placedHere.length;
+      }, 0);
 
-      locStates.forEach(st => {
+      locStates.forEach(function(st) {
         const loc = st.loc;
-        const enchantressHere = st.placedHere.some(c => c.kind === "enchantress" && loc.name !== "ノウェアの観測所");
+        const enchantressHere = st.placedHere.some(function(c) {
+          return c.kind === "enchantress" && loc.name !== "ノウェアの観測所";
+        });
 
-        st.placedHere.forEach(card => {
+        st.placedHere.forEach(function(card) {
           const kind = card.kind || "flat";
           const ongoingKinds = ["cap_america", "blue_marvel", "onslaught", "devil_dino", "ronan", "darkhawk", "iron_man", "mockingbird", "jean_grey", "vision", "uatu", "quinjet"];
-          if (enchantressHere && ongoingKinds.includes(kind)) {
-            st.notes.push(`${card.name}効果無効`);
+          if (enchantressHere && ongoingKinds.indexOf(kind) !== -1) {
+            st.notes.push(card.name + "効果無効");
             return;
           }
 
@@ -515,52 +517,53 @@
             const othersCnt = st.initAllyCnt + (st.placedHere.length - 1);
             if (othersCnt > 0) {
               st.bonusAlly += othersCnt;
-              st.notes.push(`${card.name}(+${othersCnt})`);
+              st.notes.push(card.name + "(+" + String(othersCnt) + ")");
             }
           } else if (kind === "blue_marvel") {
-            const otherAllies = st.initAllyCnt + (total_placed_all - 1);
+            const otherAllies = st.initAllyCnt + (totalPlacedAll - 1);
             if (otherAllies > 0) {
               st.bonusAlly += otherAllies;
-              st.notes.push(`${card.name}(+${otherAllies})`);
+              st.notes.push(card.name + "(+" + String(otherAllies) + ")");
             }
           } else if (kind === "devil_dino") {
             const b = remainingHandCount * 2;
             if (b > 0) {
               st.bonusAlly += b;
-              st.notes.push(`${card.name}(+${b})`);
+              st.notes.push(card.name + "(+" + String(b) + ")");
             }
           } else if (kind === "ronan") {
             const b = totalOppCardsAll * 2;
             if (b > 0) {
               st.bonusAlly += b;
-              st.notes.push(`${card.name}(+${b})`);
+              st.notes.push(card.name + "(+" + String(b) + ")");
             }
           } else if (kind === "darkhawk") {
             const b = Math.max(2, totalOppCardsAll * 2);
             st.bonusAlly += b;
-            st.notes.push(`${card.name}(+${b})`);
-          } else if (kind === "mockingbird" && total_placed_all > 1) {
+            st.notes.push(card.name + "(+" + String(b) + ")");
+          } else if (kind === "mockingbird" && totalPlacedAll > 1) {
             st.bonusAlly += 3;
-            st.notes.push(`${card.name}(+3)`);
-          } else if (kind === "nebula" && !st.oppSlots.some(s => Boolean(s.name))) {
+            st.notes.push(card.name + "(+3)");
+          } else if (kind === "nebula" && !st.oppSlots.some(function(s) { return Boolean(s.name); })) {
             st.bonusAlly += 3;
-            st.notes.push(`${card.name}(+3)`);
-          } else if (["jeff", "colossus", "jean_grey", "vision", "uatu", "quinjet"].includes(kind)) {
+            st.notes.push(card.name + "(+3)");
+          } else if (["jeff", "colossus", "jean_grey", "vision", "uatu", "quinjet"].indexOf(kind) !== -1) {
             st.bonusAlly += 2;
-            st.notes.push(`${card.name}(+2)`);
+            st.notes.push(card.name + "(+2)");
           } else if (kind === "iron_man") {
             const curHere = Number(loc.baseAlly || 0) + st.initAllyPow + st.placedBasePow + st.bonusAlly;
             st.bonusAlly += curHere;
-            st.notes.push(`${card.name}2倍(+${curHere})`);
+            st.notes.push(card.name + "2倍(+" + String(curHere) + ")");
           }
         });
       });
 
-      // 3. ロケーション効果＆最終合計
       const mapById = new Map();
-      locStates.forEach(st => {
+      locStates.forEach(function(st) {
         const loc = st.loc;
-        let oppTotal = Number(loc.baseOpp || 0) + st.oppSlots.reduce((acc, s) => acc + (s.name ? Number(s.power || 0) : 0), 0) + st.bonusOpp;
+        let oppTotal = Number(loc.baseOpp || 0) + st.oppSlots.reduce(function(acc, s) {
+          return acc + (s.name ? Number(s.power || 0) : 0);
+        }, 0) + st.bonusOpp;
         let allyTotal = Number(loc.baseAlly || 0) + st.initAllyPow + st.placedBasePow + st.bonusAlly;
 
         const rt = loc.ruleType || "none";
@@ -570,9 +573,9 @@
         if (rt === "plus2_per_placed") {
           allyTotal += pCnt * 2;
         } else if (rt === "plus3_cost4") {
-          allyTotal += st.placedHere.filter(c => Number(c.cost || 0) === 4).length * 3;
+          allyTotal += st.placedHere.filter(function(c) { return Number(c.cost || 0) === 4; }).length * 3;
         } else if (rt === "plus2_low_cost") {
-          allyTotal += st.placedHere.filter(c => Number(c.cost || 0) <= 3).length * 2;
+          allyTotal += st.placedHere.filter(function(c) { return Number(c.cost || 0) <= 3; }).length * 2;
         } else if (rt === "neg3_per_card") {
           allyTotal -= totalCards * 3;
         } else if (rt === "atlantis_solo") {
@@ -580,8 +583,8 @@
         }
 
         mapById.set(loc.id, {
-          allyTotal,
-          oppTotal,
+          allyTotal: allyTotal,
+          oppTotal: oppTotal,
           notes: st.notes
         });
       });
@@ -595,6 +598,259 @@
       return boardMap.get(loc.id) || { allyTotal: loc.baseAlly, oppTotal: loc.baseOpp, notes: [] };
     }
 
+    function getDetailedLocationEffect(loc) {
+      const detailMap = {"サンクタム・サンクトラム": "サンクタム・サンクトラム（Sanctum Sanctorum）：カードをプレイできないロケーションです。初期パワーや他ロケーションの戦力で勝負しましょう。", "ネガティブゾーン": "ネガティブゾーン（Negative Zone）：ここにあるカードのパワーが -3 されます。", "ワカンダの実験室": "ワカンダの実験室（Wakandan Embassy）：ここにカードをプレイするとパワーが +2 されます。", "クン・ルンの道場": "クン・ルンの道場（K'un-Lun）：カードが移動・配置される戦場でパワー +2 補正を得られます。", "ノウェアの観測所": "ノウェアの観測所（Knowhere）：登場時効果が発動しないロケーションです。純粋なパワー値で上回りましょう。", "ビフロストの分岐点": "ビフロストの分岐点（Bifrost）：枠の空きと戦力配分を整えて相手パワーを上回りましょう。", "アトランティス": "アトランティス（Atlantis）：ここに味方カードが1枚だけのときパワーが +5 されます。", "ベクスター・ビル": "ベクスター・ビル（Baxter Building）：各ロケーションのパワー差を広げ、盤面全体を優勢にしましょう。", "オンスロート・シタデル": "オンスロート・シタデル（Onslaught's Citadel）：配置・継続ボーナスを活かして戦力を伸ばしましょう。", "カミタジ": "カミタジ（Kamar-Taj）：登場時・配置戦力を活かしてパワーを積み上げましょう。", "ミュータント・タウン": "ミュータント・タウン（Mutant Town）：最終ターンはカードをプレイできないロケーションです。", "クリンター": "クリンター（Klyntar）：高パワーの戦力を集中させて相手を上回りましょう。", "モジョ・ワールド": "モジョ・ワールド（Mojo World）：枠を埋めて戦力を伸ばす戦場です。", "デイリー・バグル": "デイリー・バグル（Daily Bugle）：相手盤面の合計パワーを確認し、必要な戦力を配置しましょう。", "ヴィブラニウム鉱山": "ヴィブラニウム鉱山（Vibranium Mines）：手札の戦力と残りコストを活かして突破しましょう。", "サヴェッジ・ランド": "サヴェッジ・ランド（Savage Land）：相手と味方の盤面パワーを見極めて配置しましょう。", "ダーク・ディメンション": "ダーク・ディメンション（Dark Dimension）：ここにあるカードのパワーが -3 されます。"};
+      return detailMap[loc.name] || loc.effect;
+    }
+
+    function renderStageGrid() {
+      const maxUnlocked = getMaxUnlockedStage();
+      const grid = document.getElementById("stageGrid");
+      grid.innerHTML = "";
+
+      for (let n = 1; n <= 100; n++) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const isCleared = clearedSet.has(n);
+        const isUnlocked = n <= maxUnlocked;
+
+        btn.className = "stage-btn";
+        if (n === currentStageNum) btn.classList.add("active");
+        if (isCleared) btn.classList.add("cleared");
+        if (!isUnlocked) {
+          btn.classList.add("locked");
+          btn.disabled = true;
+          btn.textContent = "🔒" + String(n);
+        } else {
+          btn.textContent = isCleared ? ("✓" + String(n)) : String(n);
+          (function(stageNo) {
+            btn.addEventListener("click", function() {
+              playTone(520, 0.08, "sine");
+              currentStageNum = stageNo;
+              selectedHandId = null;
+              placedMap.clear();
+              expandedLocIds.clear();
+              hideBanner();
+              renderAll();
+            });
+          })(n);
+        }
+        grid.appendChild(btn);
+      }
+
+      const pct = Math.round((clearedSet.size / 100) * 100);
+      document.getElementById("progressFill").style.width = String(pct) + "%";
+      document.getElementById("progressText").textContent =
+        "クリア済み: " + String(clearedSet.size) + " / 100 問（解放中: 第" + String(maxUnlocked) + "問まで）";
+      document.getElementById("currentBadge").textContent = "第" + String(currentStageNum) + "問";
+    }
+
+    function renderPuzzle() {
+      const p = getCurrentPuzzle();
+      document.getElementById("puzzleTitle").textContent = p.title;
+      document.getElementById("puzzleHint").textContent = p.hint;
+
+      const locContainer = document.getElementById("locationsContainer");
+      locContainer.innerHTML = "";
+
+      p.locations.forEach(function(loc) {
+        const totals = calcLocationTotals(loc);
+        const allyTotal = totals.allyTotal;
+        const oppTotal = totals.oppTotal;
+        const isWinning = allyTotal > oppTotal;
+        const isExpanded = expandedLocIds.has(loc.id);
+        const detailText = getDetailedLocationEffect(loc);
+
+        const box = document.createElement("div");
+        box.className = "loc-box";
+
+        const oppHtml = loc.oppSlots.map(function(s) {
+          if (s.name) {
+            return '<div class="slot opp-filled"><span class="slot-role">' + s.slot + '枠(' + s.role + ')</span><span class="slot-card">' + s.name + '</span><span class="slot-pow">⚔ ' + s.power + '</span></div>';
+          }
+          return '<div class="slot"><span class="slot-role">' + s.slot + '枠(' + s.role + ')</span><span class="slot-card" style="color:var(--muted);">空き</span><span class="slot-pow">-</span></div>';
+        }).join("");
+
+        const allyHtml = loc.allySlots.map(function(s, idx) {
+          const key = String(loc.id) + "_" + String(idx);
+          const placedCard = placedMap.get(key);
+
+          if (s.name) {
+            return '<div class="slot ally-filled"><span class="slot-role">' + s.slot + '枠(' + s.role + ')</span><span class="slot-card">' + s.name + '</span><span class="slot-pow">★ ' + s.power + '</span></div>';
+          }
+          if (placedCard) {
+            return '<div class="slot ally-filled" style="cursor:pointer;" title="タップで戻す" data-key="' + key + '"><span class="slot-role">' + s.slot + '枠(' + s.role + ')</span><span class="slot-card">' + placedCard.name + '</span><span class="slot-pow">★ ' + placedCard.power + '</span></div>';
+          }
+          if (loc.noPlay) {
+            return '<div class="slot" style="opacity:0.45; cursor:not-allowed; border-style:solid;"><span class="slot-role">' + s.slot + '枠(' + s.role + ')</span><span class="slot-card" style="color:var(--muted);">配置不可</span><span class="slot-pow">×</span></div>';
+          }
+          return '<div class="slot empty-target" data-loc="' + loc.id + '" data-slot="' + idx + '"><span class="slot-role">' + s.slot + '枠(' + s.role + ')</span><span class="slot-card" style="color:var(--accent);">配置枠</span><span class="slot-pow">+</span></div>';
+        }).join("");
+
+        box.innerHTML =
+          '<div class="loc-head"><span class="loc-name">' + loc.id + '. ' + loc.name + ' <span style="font-size:11px; color:var(--accent); font-weight:700;">（タップで効果詳細）</span></span><span class="loc-badge">' + loc.role + '</span></div>' +
+          '<div class="loc-effect">' + loc.effect + ' <span style="color:#7dd3fc; font-weight:700;">[タップで詳細]</span></div>' +
+          (isExpanded ? ('<div class="loc-detail-panel">' + detailText + '</div>') : '') +
+          '<div class="score-row"><span class="score-ally">味方パワー: ' + allyTotal + '</span><span class="' + (isWinning ? 'score-win' : 'score-opp') + '">' + (isWinning ? '優勢' : '劣勢') + '</span><span class="score-opp">相手パワー: ' + oppTotal + '</span></div>' +
+          '<div class="board-label">相手盤面</div><div class="slots-grid">' + oppHtml + '</div>' +
+          '<div class="board-label">味方盤面</div><div class="slots-grid">' + allyHtml + '</div>';
+
+        box.addEventListener("click", function(ev) {
+          if (ev.target.closest(".slot")) return;
+          playTone(580, 0.07, "sine");
+          const lid = Number(loc.id);
+          if (expandedLocIds.has(lid)) {
+            expandedLocIds.delete(lid);
+          } else {
+            expandedLocIds.add(lid);
+          }
+          renderPuzzle();
+        });
+
+        box.querySelectorAll("[data-key]").forEach(function(el) {
+          el.addEventListener("click", function() {
+            playTone(390, 0.07, "sine");
+            placedMap.delete(el.dataset.key);
+            hideBanner();
+            renderAll();
+          });
+        });
+
+        box.querySelectorAll(".empty-target").forEach(function(el) {
+          el.addEventListener("click", function() {
+            if (!selectedHandId) {
+              showBanner("先に手札のカードを1枚タップしてください。", false);
+              return;
+            }
+            const targetLoc = p.locations.find(function(l) { return String(l.id) === String(el.dataset.loc); });
+            if (targetLoc && targetLoc.noPlay) {
+              showBanner("このロケーションにはカードを配置できません！", false);
+              return;
+            }
+            const card = p.hand.find(function(c) { return c.id === selectedHandId; });
+            if (!card) return;
+            let curCost = 0;
+            placedMap.forEach(function(c) { curCost += Number(c.cost || 0); });
+            const maxC = Number(p.maxCost || 6);
+            if (curCost + Number(card.cost || 0) > maxC) {
+              showBanner("コストが足りません！（残りコスト: " + String(maxC - curCost) + " / 必要: " + String(card.cost) + "）", false);
+              return;
+            }
+            const key = String(el.dataset.loc) + "_" + String(el.dataset.slot);
+            placedMap.set(key, card);
+            selectedHandId = null;
+            playTone(640, 0.09, "sine");
+            hideBanner();
+            renderAll();
+          });
+        });
+
+        locContainer.appendChild(box);
+      });
+
+      const usedIds = new Set(Array.from(placedMap.values()).map(function(c) { return c.id; }));
+      const handList = document.getElementById("handList");
+      handList.innerHTML = "";
+
+      p.hand.forEach(function(card) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "hand-card";
+        if (selectedHandId === card.id) btn.classList.add("selected");
+        if (usedIds.has(card.id)) btn.classList.add("used");
+
+        btn.innerHTML =
+          '<div class="hand-top"><span>コスト ' + card.cost + '</span><span style="color:#fde047;">パワー ' + card.power + '</span></div>' +
+          '<div class="hand-name">' + card.name + '</div>' +
+          (card.effectText ? ('<div style="font-size:10px; color:#94a3b8; margin-top:4px; line-height:1.35;">' + card.effectText + '</div>') : '');
+
+        btn.addEventListener("click", function() {
+          playTone(560, 0.07, "sine");
+          selectedHandId = (selectedHandId === card.id) ? null : card.id;
+          renderPuzzle();
+        });
+
+        handList.appendChild(btn);
+      });
+
+      let usedCost = 0;
+      placedMap.forEach(function(c) { usedCost += Number(c.cost || 0); });
+      const maxCost = Number(p.maxCost || 6);
+      const remCost = Math.max(0, maxCost - usedCost);
+      const costEl = document.getElementById("costStatus");
+      if (costEl) {
+        costEl.textContent = "残りコスト: " + String(remCost) + " / " + String(maxCost);
+        costEl.style.color = remCost === 0 ? "#fde047" : "#7dd3fc";
+      }
+
+      const nextBtn = document.getElementById("nextStageBtn");
+      nextBtn.style.display = (clearedSet.has(currentStageNum) && currentStageNum < 100) ? "inline-flex" : "none";
+    }
+
+    function showBanner(msg, isWin) {
+      const banner = document.getElementById("statusBanner");
+      banner.textContent = msg;
+      banner.className = "status-banner show " + (isWin ? "win" : "lose");
+    }
+
+    function hideBanner() {
+      const banner = document.getElementById("statusBanner");
+      banner.className = "status-banner";
+      banner.textContent = "";
+    }
+
+    let cutinTimer = null;
+    function triggerPaipaiCutinAndVoice(labelText, pitchBase) {
+      const el = document.getElementById("paipaiCutin");
+      const txt = document.getElementById("paipaiCutinText");
+      if (el && txt) {
+        txt.textContent = labelText || "ぱいぱい♡";
+        el.classList.remove("show");
+        void el.offsetWidth;
+        el.classList.add("show");
+        if (cutinTimer) clearTimeout(cutinTimer);
+        cutinTimer = setTimeout(function() {
+          el.classList.remove("show");
+        }, 1150);
+      }
+
+      if (!soundEnabled) return;
+      const base = pitchBase || 660;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new Ctx();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const notes = [base, base * 1.25, base * 1.5];
+        notes.forEach(function(f, i) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          const startAt = audioCtx.currentTime + i * 0.075;
+          osc.frequency.setValueAtTime(f, startAt);
+          gain.gain.setValueAtTime(0.09, startAt);
+          gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.14);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(startAt);
+          osc.stop(startAt + 0.15);
+        });
+      } catch (_) {}
+
+      try {
+        if ("speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined") {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance("ぱいぱい");
+          utter.lang = "ja-JP";
+          utter.pitch = 1.35;
+          utter.rate = 1.15;
+          utter.volume = 0.85;
+          window.speechSynthesis.speak(utter);
+        }
+      } catch (_) {}
+    }
+
     function judgePuzzle() {
       triggerPaipaiCutinAndVoice("ぱいぱい♡", 660);
       const p = getCurrentPuzzle();
@@ -603,11 +859,11 @@
       let allySum = 0;
       let oppSum = 0;
 
-      p.locations.forEach(loc => {
-        const { allyTotal, oppTotal } = boardMap.get(loc.id) || { allyTotal: 0, oppTotal: 0 };
-        allySum += allyTotal;
-        oppSum += oppTotal;
-        if (allyTotal > oppTotal) winCount++;
+      p.locations.forEach(function(loc) {
+        const res = boardMap.get(loc.id) || { allyTotal: 0, oppTotal: 0 };
+        allySum += res.allyTotal;
+        oppSum += res.oppTotal;
+        if (res.allyTotal > res.oppTotal) winCount++;
       });
 
       const majorityNeeded = Math.floor(p.locations.length / 2) + 1;
@@ -621,388 +877,27 @@
         const nextNum = Math.min(100, currentStageNum + 1);
         showBanner(
           currentStageNum < 100
-            ? `第${currentStageNum}問クリア！第${nextNum}問が解放されました。`
+            ? ("第" + String(currentStageNum) + "問クリア！第" + String(nextNum) + "問が解放されました。")
             : "全100問クリア達成おめでとうございます！",
           true
         );
       } else {
         playTone(240, 0.16, "sawtooth");
         showBanner(
-          `まだ突破できません（確保ロケーション: ${winCount} / 合計味方${allySum} vs 相手${oppSum}）。配置を変えて再挑戦しましょう！`,
+          "まだ突破できません（確保ロケーション: " + String(winCount) + " / 合計味方" + String(allySum) + " vs 相手" + String(oppSum) + "）。配置を変えて再挑戦しましょう！",
           false
         );
       }
       renderAll();
     }
 
-    const ARISHEM_POOL = [
-  {
-    "name": "ホワイトタイガー",
-    "cost": 4,
-    "power": 6,
-    "tier": "神引き"
-  },
-  {
-    "name": "ルナ・スノー",
-    "cost": 3,
-    "power": 4,
-    "tier": "当たり"
-  },
-  {
-    "name": "センチネル",
-    "cost": 2,
-    "power": 2,
-    "tier": "クセ強"
-  },
-  {
-    "name": "ドゥームウィッチ",
-    "cost": 4,
-    "power": 4,
-    "tier": "渋め"
-  },
-  {
-    "name": "シャン・チー",
-    "cost": 4,
-    "power": 2,
-    "tier": "ネタ枠"
-  },
-  {
-    "name": "エンチャントレス",
-    "cost": 4,
-    "power": 14,
-    "tier": "事故枠"
-  },
-  {
-    "name": "ジェフ",
-    "cost": 2,
-    "power": 4,
-    "tier": "神引き"
-  },
-  {
-    "name": "ロキ",
-    "cost": 2,
-    "power": 3,
-    "tier": "当たり"
-  },
-  {
-    "name": "マグニートー",
-    "cost": 6,
-    "power": 6,
-    "tier": "クセ強"
-  },
-  {
-    "name": "ブロブ",
-    "cost": 6,
-    "power": 6,
-    "tier": "渋め"
-  },
-  {
-    "name": "アリオス",
-    "cost": 6,
-    "power": 2,
-    "tier": "ネタ枠"
-  },
-  {
-    "name": "モッキンバード",
-    "cost": 6,
-    "power": 14,
-    "tier": "事故枠"
-  },
-  {
-    "name": "レギオン",
-    "cost": 5,
-    "power": 7,
-    "tier": "神引き"
-  },
-  {
-    "name": "ダークホーク",
-    "cost": 5,
-    "power": 6,
-    "tier": "当たり"
-  },
-  {
-    "name": "ロナン",
-    "cost": 5,
-    "power": 5,
-    "tier": "クセ強"
-  },
-  {
-    "name": "コールソン",
-    "cost": 3,
-    "power": 3,
-    "tier": "渋め"
-  },
-  {
-    "name": "シャドウキング",
-    "cost": 2,
-    "power": 2,
-    "tier": "ネタ枠"
-  },
-  {
-    "name": "クイーンジェット",
-    "cost": 1,
-    "power": 14,
-    "tier": "事故枠"
-  },
-  {
-    "name": "ウアトゥ",
-    "cost": 1,
-    "power": 3,
-    "tier": "神引き"
-  },
-  {
-    "name": "ドミノ",
-    "cost": 2,
-    "power": 3,
-    "tier": "当たり"
-  },
-  {
-    "name": "ミスティーク",
-    "cost": 3,
-    "power": 3,
-    "tier": "クセ強"
-  },
-  {
-    "name": "アイアンハート",
-    "cost": 3,
-    "power": 3,
-    "tier": "渋め"
-  },
-  {
-    "name": "ウルフスベイン",
-    "cost": 3,
-    "power": 2,
-    "tier": "ネタ枠"
-  },
-  {
-    "name": "ストーム",
-    "cost": 3,
-    "power": 14,
-    "tier": "事故枠"
-  },
-  {
-    "name": "ドクター・ドゥーム",
-    "cost": 6,
-    "power": 8,
-    "tier": "神引き"
-  },
-  {
-    "name": "アガサ",
-    "cost": 6,
-    "power": 7,
-    "tier": "当たり"
-  },
-  {
-    "name": "カング",
-    "cost": 5,
-    "power": 5,
-    "tier": "クセ強"
-  },
-  {
-    "name": "エムバク",
-    "cost": 1,
-    "power": 1,
-    "tier": "渋め"
-  },
-  {
-    "name": "バロン・モルド",
-    "cost": 2,
-    "power": 2,
-    "tier": "ネタ枠"
-  },
-  {
-    "name": "クイックシルバー",
-    "cost": 1,
-    "power": 14,
-    "tier": "事故枠"
-  },
-  {
-    "name": "アリシェム",
-    "cost": 7,
-    "power": 9,
-    "tier": "神引き"
-  },
-  {
-    "name": "ハルク",
-    "cost": 6,
-    "power": 7,
-    "tier": "当たり"
-  },
-  {
-    "name": "アイアンマン",
-    "cost": 5,
-    "power": 5,
-    "tier": "クセ強"
-  },
-  {
-    "name": "キャプテン・アメリカ",
-    "cost": 3,
-    "power": 3,
-    "tier": "渋め"
-  },
-  {
-    "name": "ソー",
-    "cost": 3,
-    "power": 2,
-    "tier": "ネタ枠"
-  },
-  {
-    "name": "ブラックパンサー",
-    "cost": 5,
-    "power": 0,
-    "tier": "事故枠"
-  },
-  {
-    "name": "スカーレット・ウィッチ",
-    "cost": 2,
-    "power": 4,
-    "tier": "神引き"
-  },
-  {
-    "name": "ビジョン",
-    "cost": 5,
-    "power": 6,
-    "tier": "当たり"
-  },
-  {
-    "name": "ナイトクローラー",
-    "cost": 1,
-    "power": 1,
-    "tier": "クセ強"
-  },
-  {
-    "name": "サイクロップス",
-    "cost": 3,
-    "power": 3,
-    "tier": "渋め"
-  },
-  {
-    "name": "ジーン・グレイ",
-    "cost": 3,
-    "power": 2,
-    "tier": "ネタ枠"
-  },
-  {
-    "name": "ウルヴァリン",
-    "cost": 2,
-    "power": 14,
-    "tier": "事故枠"
-  },
-  {
-    "name": "コロッサス",
-    "cost": 2,
-    "power": 4,
-    "tier": "神引き"
-  },
-  {
-    "name": "ケーブル",
-    "cost": 2,
-    "power": 3,
-    "tier": "当たり"
-  },
-  {
-    "name": "マンティス",
-    "cost": 1,
-    "power": 1,
-    "tier": "クセ強"
-  },
-  {
-    "name": "ドラックス",
-    "cost": 4,
-    "power": 4,
-    "tier": "渋め"
-  },
-  {
-    "name": "ガモーラ",
-    "cost": 5,
-    "power": 2,
-    "tier": "ネタ枠"
-  },
-  {
-    "name": "グルート",
-    "cost": 3,
-    "power": 14,
-    "tier": "事故枠"
-  },
-  {
-    "name": "ロケットラクーン",
-    "cost": 1,
-    "power": 3,
-    "tier": "神引き"
-  },
-  {
-    "name": "スターロード",
-    "cost": 2,
-    "power": 3,
-    "tier": "当たり"
-  },
-  {
-    "name": "ヨンドゥ",
-    "cost": 1,
-    "power": 1,
-    "tier": "クセ強"
-  },
-  {
-    "name": "ネビュラ",
-    "cost": 1,
-    "power": 1,
-    "tier": "渋め"
-  },
-  {
-    "name": "サノス",
-    "cost": 6,
-    "power": 2,
-    "tier": "ネタ枠"
-  },
-  {
-    "name": "ガラクトス",
-    "cost": 6,
-    "power": 14,
-    "tier": "事故枠"
-  },
-  {
-    "name": "オンスロート",
-    "cost": 6,
-    "power": 8,
-    "tier": "神引き"
-  },
-  {
-    "name": "ディノザウルス",
-    "cost": 5,
-    "power": 6,
-    "tier": "当たり"
-  },
-  {
-    "name": "デビル・ダイナソー",
-    "cost": 5,
-    "power": 5,
-    "tier": "クセ強"
-  },
-  {
-    "name": "ムーンガール",
-    "cost": 4,
-    "power": 4,
-    "tier": "渋め"
-  },
-  {
-    "name": "シルバーサーファー",
-    "cost": 3,
-    "power": 2,
-    "tier": "ネタ枠"
-  },
-  {
-    "name": "ウェーブ",
-    "cost": 3,
-    "power": 14,
-    "tier": "事故枠"
-  }
-];
+    const ARISHEM_POOL = [{"name": "ホワイトタイガー", "cost": 4, "power": 6, "tier": "神引き"}, {"name": "ルナ・スノー", "cost": 3, "power": 4, "tier": "当たり"}, {"name": "センチネル", "cost": 2, "power": 2, "tier": "クセ強"}, {"name": "ドゥームウィッチ", "cost": 4, "power": 4, "tier": "渋め"}, {"name": "シャン・チー", "cost": 4, "power": 2, "tier": "ネタ枠"}, {"name": "エンチャントレス", "cost": 4, "power": 14, "tier": "事故枠"}, {"name": "ジェフ", "cost": 2, "power": 4, "tier": "神引き"}, {"name": "ロキ", "cost": 2, "power": 3, "tier": "当たり"}, {"name": "マグニートー", "cost": 6, "power": 6, "tier": "クセ強"}, {"name": "ブロブ", "cost": 6, "power": 6, "tier": "渋め"}, {"name": "アリオス", "cost": 6, "power": 2, "tier": "ネタ枠"}, {"name": "モッキンバード", "cost": 6, "power": 14, "tier": "事故枠"}, {"name": "レギオン", "cost": 5, "power": 7, "tier": "神引き"}, {"name": "ダークホーク", "cost": 5, "power": 6, "tier": "当たり"}, {"name": "ロナン", "cost": 5, "power": 5, "tier": "クセ強"}, {"name": "コールソン", "cost": 3, "power": 3, "tier": "渋め"}, {"name": "シャドウキング", "cost": 2, "power": 2, "tier": "ネタ枠"}, {"name": "クイーンジェット", "cost": 1, "power": 14, "tier": "事故枠"}, {"name": "ウアトゥ", "cost": 1, "power": 3, "tier": "神引き"}, {"name": "ドミノ", "cost": 2, "power": 3, "tier": "当たり"}, {"name": "ミスティーク", "cost": 3, "power": 3, "tier": "クセ強"}, {"name": "アイアンハート", "cost": 3, "power": 3, "tier": "渋め"}, {"name": "ウルフスベイン", "cost": 3, "power": 2, "tier": "ネタ枠"}, {"name": "ストーム", "cost": 3, "power": 14, "tier": "事故枠"}, {"name": "ドクター・ドゥーム", "cost": 6, "power": 8, "tier": "神引き"}, {"name": "アガサ", "cost": 6, "power": 7, "tier": "当たり"}, {"name": "カング", "cost": 5, "power": 5, "tier": "クセ強"}, {"name": "エムバク", "cost": 1, "power": 1, "tier": "渋め"}, {"name": "バロン・モルド", "cost": 2, "power": 2, "tier": "ネタ枠"}, {"name": "クイックシルバー", "cost": 1, "power": 14, "tier": "事故枠"}, {"name": "アリシェム", "cost": 7, "power": 9, "tier": "神引き"}, {"name": "ハルク", "cost": 6, "power": 7, "tier": "当たり"}, {"name": "アイアンマン", "cost": 5, "power": 5, "tier": "クセ強"}, {"name": "キャプテン・アメリカ", "cost": 3, "power": 3, "tier": "渋め"}, {"name": "ソー", "cost": 3, "power": 2, "tier": "ネタ枠"}, {"name": "ブラックパンサー", "cost": 5, "power": 0, "tier": "事故枠"}, {"name": "スカーレット・ウィッチ", "cost": 2, "power": 4, "tier": "神引き"}, {"name": "ビジョン", "cost": 5, "power": 6, "tier": "当たり"}, {"name": "ナイトクローラー", "cost": 1, "power": 1, "tier": "クセ強"}, {"name": "サイクロップス", "cost": 3, "power": 3, "tier": "渋め"}, {"name": "ジーン・グレイ", "cost": 3, "power": 2, "tier": "ネタ枠"}, {"name": "ウルヴァリン", "cost": 2, "power": 14, "tier": "事故枠"}, {"name": "コロッサス", "cost": 2, "power": 4, "tier": "神引き"}, {"name": "ケーブル", "cost": 2, "power": 3, "tier": "当たり"}, {"name": "マンティス", "cost": 1, "power": 1, "tier": "クセ強"}, {"name": "ドラックス", "cost": 4, "power": 4, "tier": "渋め"}, {"name": "ガモーラ", "cost": 5, "power": 2, "tier": "ネタ枠"}, {"name": "グルート", "cost": 3, "power": 14, "tier": "事故枠"}, {"name": "ロケットラクーン", "cost": 1, "power": 3, "tier": "神引き"}, {"name": "スターロード", "cost": 2, "power": 3, "tier": "当たり"}, {"name": "ヨンドゥ", "cost": 1, "power": 1, "tier": "クセ強"}, {"name": "ネビュラ", "cost": 1, "power": 1, "tier": "渋め"}, {"name": "サノス", "cost": 6, "power": 2, "tier": "ネタ枠"}, {"name": "ガラクトス", "cost": 6, "power": 14, "tier": "事故枠"}, {"name": "オンスロート", "cost": 6, "power": 8, "tier": "神引き"}, {"name": "ディノザウルス", "cost": 5, "power": 6, "tier": "当たり"}, {"name": "デビル・ダイナソー", "cost": 5, "power": 5, "tier": "クセ強"}, {"name": "ムーンガール", "cost": 4, "power": 4, "tier": "渋め"}, {"name": "シルバーサーファー", "cost": 3, "power": 2, "tier": "ネタ枠"}, {"name": "ウェーブ", "cost": 3, "power": 14, "tier": "事故枠"}];
 
     let lastArishemResult = null;
     let lastArishemBlob = null;
     let lastTsumeBlob = null;
 
-    function buildResultCanvas({ modeTitle, mainHeadline, subHeadline, statsLine, items, badgeText }) {
+    function buildResultCanvas(opts) {
       const canvas = document.createElement("canvas");
       canvas.width = 1200;
       canvas.height = 630;
@@ -1023,29 +918,29 @@
 
       ctx.fillStyle = "#7dd3fc";
       ctx.font = "bold 22px sans-serif";
-      ctx.fillText(badgeText || "MAVESNAP PIONEER π", 60, 82);
+      ctx.fillText(opts.badgeText || "MAVESNAP PIONEER π", 60, 82);
 
       ctx.fillStyle = "#f8fafc";
       ctx.font = "bold 46px sans-serif";
-      ctx.fillText(modeTitle, 60, 152);
+      ctx.fillText(opts.modeTitle, 60, 152);
 
       ctx.fillStyle = "#c084fc";
       ctx.font = "bold 54px sans-serif";
-      ctx.fillText(mainHeadline, 60, 224);
+      ctx.fillText(opts.mainHeadline, 60, 224);
 
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "bold 28px sans-serif";
-      ctx.fillText(subHeadline, 60, 278);
+      ctx.fillText(opts.subHeadline, 60, 278);
 
       ctx.fillStyle = "#fde047";
       ctx.font = "bold 26px sans-serif";
-      ctx.fillText(statsLine, 60, 322);
+      ctx.fillText(opts.statsLine, 60, 322);
 
-      if (items && items.length) {
+      if (opts.items && opts.items.length) {
         const cols = 4;
         const cardW = 258;
         const cardH = 62;
-        items.slice(0, 12).forEach((item, idx) => {
+        opts.items.slice(0, 12).forEach(function(item, idx) {
           const r = Math.floor(idx / cols);
           const c = idx % cols;
           const x = 60 + c * (cardW + 16);
@@ -1077,12 +972,13 @@
     }
 
     function canvasToBlob(canvas) {
-      return new Promise(resolve => canvas.toBlob(blob => resolve(blob), "image/png"));
+      return new Promise(function(resolve) {
+        canvas.toBlob(function(blob) { resolve(blob); }, "image/png");
+      });
     }
 
     async function shareWithImageOrFallback(text, blob, filename) {
-      const fullText = `${text}
-${SITE_URL}`;
+      const fullText = text + "\n" + SITE_URL;
       if (blob && navigator.canShare) {
         try {
           const file = new File([blob], filename, { type: "image/png" });
@@ -1092,17 +988,17 @@ ${SITE_URL}`;
           }
         } catch (_) {}
       }
-      const intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(SITE_URL)}`;
+      const intentUrl = "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(SITE_URL);
       window.open(intentUrl, "_blank", "noopener,noreferrer");
     }
 
     async function drawNiceArishem() {
       triggerPaipaiCutinAndVoice("ナイスぱいぱい♡", 740);
-      const shuffled = [...ARISHEM_POOL].sort(() => Math.random() - 0.5);
+      const shuffled = ARISHEM_POOL.slice().sort(function() { return Math.random() - 0.5; });
       const picked = shuffled.slice(0, 12);
 
       let score = 55;
-      picked.forEach(c => {
+      picked.forEach(function(c) {
         if (c.tier === "神引き") score += 6;
         else if (c.tier === "当たり") score += 3;
         else if (c.tier === "事故枠") score -= 8;
@@ -1116,30 +1012,28 @@ ${SITE_URL}`;
       else if (score >= 55) rank = "まずまずアリシェム";
       else rank = "カオスアリシェム…";
 
-      lastArishemResult = { picked, score, rank };
-      document.getElementById("arishemRankText").textContent = `判定: ${rank}`;
-      document.getElementById("arishemScoreText").textContent = `ナイス度: ${score}点`;
+      lastArishemResult = { picked: picked, score: score, rank: rank };
+      document.getElementById("arishemRankText").textContent = "判定: " + rank;
+      document.getElementById("arishemScoreText").textContent = "ナイス度: " + String(score) + "点";
 
-      document.getElementById("arishemCardsGrid").innerHTML = picked.map(c => {
+      document.getElementById("arishemCardsGrid").innerHTML = picked.map(function(c) {
         const isGreat = c.tier === "神引き" || c.tier === "当たり";
-        return `<div class="arishem-slot ${isGreat ? "great" : ""}">
-          <div class="arishem-slot-cost">コスト${c.cost} / ${c.tier}</div>
-          <div class="arishem-slot-name">${c.name}</div>
-          <div class="arishem-slot-pow">パワー ${c.power}</div>
-        </div>`;
+        return '<div class="arishem-slot ' + (isGreat ? "great" : "") + '"><div class="arishem-slot-cost">コスト' + c.cost + ' / ' + c.tier + '</div><div class="arishem-slot-name">' + c.name + '</div><div class="arishem-slot-pow">パワー ' + c.power + '</div></div>';
       }).join("");
 
       const canvas = buildResultCanvas({
         badgeText: "MAVESNAP PIONEER π | ナイスアリシェム",
         modeTitle: "ナイスアリシェム 結果",
-        mainHeadline: `${rank}（${score}点）`,
+        mainHeadline: rank + "（" + String(score) + "点）",
         subHeadline: "アリシェム生成12枚の戦力評価",
-        statsLine: `神引き: ${picked.filter(x => x.tier === "神引き").length}枚 / 当たり: ${picked.filter(x => x.tier === "当たり").length}枚`,
-        items: picked.map(c => ({
-          label: c.name,
-          sub: `コスト${c.cost}・パワー${c.power} [${c.tier}]`,
-          highlight: c.tier === "神引き"
-        }))
+        statsLine: "神引き: " + String(picked.filter(function(x) { return x.tier === "神引き"; }).length) + "枚 / 当たり: " + String(picked.filter(function(x) { return x.tier === "当たり"; }).length) + "枚",
+        items: picked.map(function(c) {
+          return {
+            label: c.name,
+            sub: "コスト" + String(c.cost) + "・パワー" + String(c.power) + " [" + c.tier + "]",
+            highlight: c.tier === "神引き"
+          };
+        })
       });
 
       const dataUrl = canvas.toDataURL("image/png");
@@ -1154,18 +1048,20 @@ ${SITE_URL}`;
 
     async function updateTsumeResultCard() {
       const maxUnlocked = getMaxUnlockedStage();
-      const recentCleared = Array.from(clearedSet).sort((a, b) => b - a).slice(0, 12);
+      const recentCleared = Array.from(clearedSet).sort(function(a, b) { return b - a; }).slice(0, 12);
       const canvas = buildResultCanvas({
         badgeText: "MAVESNAP PIONEER π | 詰マベスナ",
         modeTitle: "詰マベスナ 進行リザルト",
-        mainHeadline: `クリア済み ${clearedSet.size} / 100 問`,
-        subHeadline: `現在挑戦中: 第${currentStageNum}問（第${maxUnlocked}問まで解放）`,
-        statsLine: `達成率: ${clearedSet.size}%`,
-        items: recentCleared.map(num => ({
-          label: `第${num}問 クリア！`,
-          sub: num <= 30 ? "初級ステージ" : (num <= 75 ? "中級ステージ" : "上級ステージ"),
-          highlight: true
-        }))
+        mainHeadline: "クリア済み " + String(clearedSet.size) + " / 100 問",
+        subHeadline: "現在挑戦中: 第" + String(currentStageNum) + "問（第" + String(maxUnlocked) + "問まで解放）",
+        statsLine: "達成率: " + String(clearedSet.size) + "%",
+        items: recentCleared.map(function(num) {
+          return {
+            label: "第" + String(num) + "問 クリア！",
+            sub: num <= 30 ? "初級ステージ" : (num <= 75 ? "中級ステージ" : "上級ステージ"),
+            highlight: true
+          };
+        })
       });
 
       const dataUrl = canvas.toDataURL("image/png");
@@ -1183,12 +1079,12 @@ ${SITE_URL}`;
       await updateTsumeResultCard();
       const maxUnlocked = getMaxUnlockedStage();
       const text =
-        `【詰マベスナ】クリア済み: ${clearedSet.size}/100問（現在 第${currentStageNum}問 / 解放 第${maxUnlocked}問まで）！ #マベスナパイパイ`;
+        "【詰マベスナ】クリア済み: " + String(clearedSet.size) + "/100問（現在 第" + String(currentStageNum) + "問 / 解放 第" + String(maxUnlocked) + "問まで）！ #マベスナパイパイ";
       await shareWithImageOrFallback(text, lastTsumeBlob, "tsume-mavesnap-result.png");
     }
 
-    document.getElementById("resetBtn").addEventListener("click", () => {
-      playTone(340, 0.08);
+    document.getElementById("resetBtn").addEventListener("click", function() {
+      playTone(340, 0.08, "sine");
       selectedHandId = null;
       placedMap.clear();
       hideBanner();
@@ -1197,9 +1093,9 @@ ${SITE_URL}`;
 
     document.getElementById("judgeBtn").addEventListener("click", judgePuzzle);
 
-    document.getElementById("nextStageBtn").addEventListener("click", () => {
+    document.getElementById("nextStageBtn").addEventListener("click", function() {
       if (currentStageNum < 100 && currentStageNum < getMaxUnlockedStage()) {
-        playTone(660, 0.1);
+        playTone(660, 0.1, "sine");
         currentStageNum += 1;
         selectedHandId = null;
         placedMap.clear();
@@ -1210,19 +1106,19 @@ ${SITE_URL}`;
 
     document.getElementById("xShareBtn").addEventListener("click", shareToX);
 
-    document.getElementById("soundToggle").addEventListener("click", () => {
+    document.getElementById("soundToggle").addEventListener("click", function() {
       soundEnabled = !soundEnabled;
       document.getElementById("soundToggle").textContent = soundEnabled ? "🔊" : "🔇";
     });
 
-    document.getElementById("tabTsume").addEventListener("click", () => {
+    document.getElementById("tabTsume").addEventListener("click", function() {
       document.getElementById("tabTsume").classList.add("active");
       document.getElementById("tabArishem").classList.remove("active");
       document.getElementById("tsumeSection").style.display = "block";
       document.getElementById("arishemSection").style.display = "none";
     });
 
-    document.getElementById("tabArishem").addEventListener("click", () => {
+    document.getElementById("tabArishem").addEventListener("click", function() {
       document.getElementById("tabArishem").classList.add("active");
       document.getElementById("tabTsume").classList.remove("active");
       document.getElementById("tsumeSection").style.display = "none";
@@ -1232,22 +1128,22 @@ ${SITE_URL}`;
 
     document.getElementById("drawArishemBtn").addEventListener("click", drawNiceArishem);
 
-    document.getElementById("postArishemXBtn").addEventListener("click", async () => {
+    document.getElementById("postArishemXBtn").addEventListener("click", async function() {
       if (!lastArishemResult) return;
       const topCards = lastArishemResult.picked
-        .filter(c => c.tier === "神引き" || c.tier === "当たり")
+        .filter(function(c) { return c.tier === "神引き" || c.tier === "当たり"; })
         .slice(0, 3)
-        .map(c => c.name)
+        .map(function(c) { return c.name; })
         .join("・");
       const text =
-        `【ナイスアリシェム】${lastArishemResult.rank}（${lastArishemResult.score}点）！注目カード: ${topCards || "カオス構成"} #マベスナパイパイ`;
+        "【ナイスアリシェム】" + lastArishemResult.rank + "（" + String(lastArishemResult.score) + "点）！注目カード: " + (topCards || "カオス構成") + " #マベスナパイパイ";
       await shareWithImageOrFallback(text, lastArishemBlob, "nice-arishem-result.png");
     });
 
-    document.getElementById("tsumeShareWithImgBtn").addEventListener("click", async () => {
+    document.getElementById("tsumeShareWithImgBtn").addEventListener("click", async function() {
       const maxUnlocked = getMaxUnlockedStage();
       const text =
-        `【詰マベスナ】クリア済み: ${clearedSet.size}/100問（現在 第${currentStageNum}問 / 解放 第${maxUnlocked}問まで）！ #マベスナパイパイ`;
+        "【詰マベスナ】クリア済み: " + String(clearedSet.size) + "/100問（現在 第" + String(currentStageNum) + "問 / 解放 第" + String(maxUnlocked) + "問まで）！ #マベスナパイパイ";
       await shareWithImageOrFallback(text, lastTsumeBlob, "tsume-mavesnap-result.png");
     });
 
